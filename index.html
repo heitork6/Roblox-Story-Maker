@@ -103,7 +103,7 @@ textarea{width:100%;min-height:380px;background:var(--panel);border:1px solid va
   <div class="row">
    <button id="fromCursor" class="pri">▶ Play from cursor</button>
    <button id="guess">Guess speakers for “—” lines</button>
-   <button id="sample">Load “The Eleven” sample</button>
+   <button id="sample">Load example</button>
    <button id="copy">Copy script</button>
    <button id="clear">Clear</button>
   </div>
@@ -114,7 +114,7 @@ textarea{width:100%;min-height:380px;background:var(--panel);border:1px solid va
  <section class="pane" id="pChars">
   <div class="row" style="align-items:center"><b>Voices:</b><div class="seg" role="group" aria-label="Voice engine"><button id="eAI" aria-pressed="true">AI voices (best)</button><button id="eDev" aria-pressed="false">Device voices</button></div></div>
   <p class="note" id="aiNote">AI voices run inside your browser. The first time, it downloads the voice AI (about 90 MB), then it's saved. Works best on a PC. Only AI voices can be downloaded in videos.</p>
-  <p class="note">Each character's name comes from its image file name (e.g. <b>Milo.png</b> → “Milo”). Use PNGs with a transparent background. Voices depend on your device: PCs and phones have different ones.</p>
+  <p class="note">Each character's name comes from its image file name (e.g. <b>Alex.png</b> → “Alex”). Use PNGs with a transparent background. Voices depend on your device: PCs and phones have different ones.</p>
   <div id="noEn" style="display:none;background:#ffd23c;color:#111;border-radius:12px;padding:12px 14px;margin:10px 0">
    <b>No English voices on this device</b>, so the story is read with the device's own language. Add English voices (free), then reload this page:
    <ul style="margin:6px 0 0;padding-left:20px">
@@ -126,7 +126,7 @@ textarea{width:100%;min-height:380px;background:var(--panel);border:1px solid va
  </section>
 
  <section class="pane" id="pBgs">
-  <p class="note">Use the background's name in the script: <code>[bg classroom]</code>. Find images on Google Images, save them, and add them here.</p>
+  <p class="note">Use the background's name in the script: <code>[bg classroom]</code>. Find images on Google Images, save them, and add them here. They are saved in this browser.</p>
   <div class="grid" id="bgs"></div>
   <h3>Group chat background video</h3>
   <p class="note">Plays behind the phone during <code>[chat]</code> scenes. Pick a gameplay video from your PC or phone (it stays on your device).</p>
@@ -138,11 +138,11 @@ textarea{width:100%;min-height:380px;background:var(--panel);border:1px solid va
   <table>
    <tr><td><code># CHAPTER 1 | THE NEW GIRL</code></td><td>Title card (big text | small text)</td></tr>
    <tr><td><code>[bg classroom]</code></td><td>Change background</td></tr>
-   <tr><td><code>[show Milo, Ayema]</code></td><td>Who stands on screen (speakers are added automatically)</td></tr>
-   <tr><td><code>Milo: Just date her, bro.</code></td><td>A character talks (speech bubble + their voice)</td></tr>
-   <tr><td><code>Teacher: Sit down.</code> / <code>Everyone: AYELISTER!</code></td><td>Names without an image talk off screen</td></tr>
-   <tr><td><code>Milo stared at him.</code></td><td>Any other line is the narrator</td></tr>
-   <tr><td><code>[chat THE ELEVEN]</code> … <code>[/chat]</code></td><td>Group chat on a phone over the gameplay video. Inside: <code>Ryan: SLEEPOVER</code> is a message, <code>* Ayema joined</code> is a grey notice, <code>** 11 MEMBERS</code> is a highlighted banner</td></tr>
+   <tr><td><code>[show Alex, Sam]</code></td><td>Who stands on screen (speakers are added automatically)</td></tr>
+   <tr><td><code>Alex: Bro, what?</code></td><td>A character talks (speech bubble + their voice)</td></tr>
+   <tr><td><code>Teacher: Sit down.</code> / <code>Everyone: NO WAY!</code></td><td>Names without an image talk off screen</td></tr>
+   <tr><td><code>Alex stared at him.</code></td><td>Any other line is the narrator</td></tr>
+   <tr><td><code>[chat The Squad]</code> … <code>[/chat]</code></td><td>Group chat on a phone over your gameplay video. Inside: <code>Sam: lol</code> is a message, <code>* Jordan joined</code> is a grey notice, <code>** 3 MEMBERS</code> is a highlighted banner</td></tr>
    <tr><td><code>[fx sakura]</code> / <code>[fx none]</code></td><td>Anime cherry blossoms on/off</td></tr>
    <tr><td><code>— Bro, what?</code></td><td>Dialogue without a name: press “Guess speakers”, then fix any wrong names</td></tr>
   </table>
@@ -171,13 +171,13 @@ function idbPut(o){try{db&&db.transaction('assets','readwrite').objectStore('ass
 function idbDel(id){try{db&&db.transaction('assets','readwrite').objectStore('assets').delete(id)}catch(e){}}
 
 /* ---------- assets ---------- */
-const DEF_CHARS=['Elevenz','Ayema','Polister','Milo','Ryan','Kira','Noah','Luna','Zane','Jax','Sophie'];
-const GIRLS=new Set(['polister','kira','luna','sophie']);
-const DEF_BGS=['hallway','classroom','cafeteria','bus','campground','campfire','trail','livingroom','kitchen'];
+const DEF_CHARS=[];
+const GIRLS=new Set(store.get('girls',[]));
+const DEF_BGS=[];
 const chars=new Map();   // key lower -> {name,img,trim:{x,y,w,h},id,def}
 const bgs=new Map();     // key lower -> {name,img,id,def}
 let removed=new Set(store.get('removed',[]));
-const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.playsInline=true;vid.src='chat.mp4';
+const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.playsInline=true;
 const cleanName=f=>f.replace(/\.[^.]+$/,'').replace(/_\d+$/,'').trim();
 
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
@@ -236,15 +236,33 @@ let actx=null;
 function ping(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime;
   [[1320,0,.18],[1760,.07,.22]].forEach(([f,d,l])=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.18,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+l);o.connect(g);g.connect(actx.destination);if(recDest)g.connect(recDest);o.start(t+d);o.stop(t+d+l)})}catch(e){}}
 
+const EXAMPLE=`# MY ROBLOX STORY | Chapter 1
+[bg school]
+It was the first day of school.
+[show Alex, Sam]
+Alex: Bro, did you finish the homework?
+Sam: What homework?
+Alex: ...
+Teacher: Everyone, sit down!
+[chat The Squad]
+Alex: guys
+Sam: what
+* Jordan joined the group
+Jordan: hi 👋
+[/chat]
+Everyone: WELCOME JORDAN!
+
+(Delete this example and write your own story. Add character images in "Characters & voices" — a file named Alex.png becomes "Alex". Add backgrounds in "Backgrounds" — school.jpg is used with [bg school].)`;
 /* ---------- AI voices (Kokoro, runs in a worker) ---------- */
 let engine=store.get('engine','ai');let aiFailed=false;
 const useAI=()=>engine==='ai'&&!aiFailed;
 const KV=[['af_heart','Heart (girl, US)'],['af_bella','Bella (girl, US)'],['af_nicole','Nicole (girl, US, soft)'],['af_sarah','Sarah (girl, US)'],['af_sky','Sky (girl, US)'],['af_aoede','Aoede (girl, US)'],['af_kore','Kore (girl, US)'],['af_nova','Nova (girl, US)'],['af_alloy','Alloy (girl, US)'],['af_river','River (girl, US)'],['af_jessica','Jessica (girl, US)'],['bf_emma','Emma (girl, UK)'],['bf_isabella','Isabella (girl, UK)'],['bf_alice','Alice (girl, UK)'],['bf_lily','Lily (girl, UK)'],['am_michael','Michael (boy, US)'],['am_puck','Puck (boy, US, energetic)'],['am_fenrir','Fenrir (boy, US)'],['am_onyx','Onyx (boy, US, deep)'],['am_liam','Liam (boy, US)'],['am_echo','Echo (boy, US)'],['am_eric','Eric (boy, US)'],['am_adam','Adam (boy, US)'],['am_santa','Santa (US, jolly)'],['bm_george','George (man, UK)'],['bm_fable','Fable (man, UK)'],['bm_daniel','Daniel (man, UK)'],['bm_lewis','Lewis (man, UK)'],['mix','Crowd (3 voices)']];
-const AIDEF={narrator:'bm_george',elevenz:'am_puck',ayema:'am_onyx',milo:'am_michael',ryan:'am_liam',noah:'bm_daniel',zane:'am_fenrir',jax:'am_echo',teacher:'bm_lewis',polister:'af_heart',kira:'af_bella',luna:'af_sky',sophie:'bf_emma',everyone:'mix'};
+const AIDEF={narrator:'bm_george',teacher:'bm_lewis',everyone:'mix'};
 let aiset=store.get('aivoices',{});
 function aifor(key){
   if(!aiset[key]){const i=Math.max(0,[...chars.keys()].indexOf(key));
-    aiset[key]={v:AIDEF[key]||(GIRLS.has(key)?['af_nicole','af_sarah','bf_isabella','af_kore'][i%4]:['am_eric','bm_fable','am_adam','am_echo'][i%4]),speed:1.05}}
+    const boys=['am_michael','am_puck','am_onyx','am_liam','am_fenrir','am_echo','am_eric','bm_daniel'],girls=['af_heart','af_bella','af_sky','bf_emma','af_nicole','af_sarah'];
+    aiset[key]={v:AIDEF[key]||(i%3===2?girls[Math.floor(i/3)%girls.length]:boys[(i-Math.floor(i/3))%boys.length]),speed:1.05}}
   return aiset[key];
 }
 let worker=null,aiReady=null,genId=0;const pending=new Map();const acache=new Map();
@@ -547,7 +565,7 @@ const ta=$('#script');let reparseH;
 function reparse(){steps=parse(ta.value);$('#seek').max=Math.max(0,steps.length-1);if(idx>=steps.length)idx=0;show(idx)}
 ta.oninput=()=>{store.set('script',ta.value);clearTimeout(reparseH);reparseH=setTimeout(()=>{if(!playing)reparse()},400)};
 $('#fromCursor').onclick=()=>{stop();reparse();const ln=ta.value.slice(0,ta.selectionStart).split('\n').length;const i=steps.findIndex(s=>s.line>=ln);show(i<0?0:i);window.scrollTo({top:0,behavior:'smooth'});play()};
-$('#sample').onclick=async()=>{if(ta.value.trim()&&!confirmBox('Replace your script with the sample?'))return;ta.value=await (await fetch('story.txt')).text();store.set('script',ta.value);stop();idx=0;reparse();toast('Sample loaded')};
+$('#sample').onclick=()=>{if(ta.value.trim()&&!confirmBox('Replace your script with the example?'))return;ta.value=EXAMPLE;store.set('script',ta.value);stop();idx=0;reparse();toast('Example loaded')};
 $('#clear').onclick=()=>{if(!confirmBox('Clear the whole script?'))return;ta.value='';store.set('script','');stop();reparse()};
 $('#copy').onclick=()=>navigator.clipboard.writeText(ta.value).then(()=>toast('Script copied'),()=>toast('Copy blocked — select the text and copy it'));
 let pend=null;function confirmBox(msg){if(pend&&pend.msg===msg&&Date.now()-pend.t<4000){pend=null;return true}pend={msg,t:Date.now()};toast(msg+' Click again to confirm.');return false}
@@ -588,13 +606,13 @@ function renderChars(){
    <label>Pitch <input type="range" min="0.5" max="1.8" step="0.05" value="${v.pitch}" data-f="pitch"></label>
    <label>Speed <input type="range" min="0.6" max="1.6" step="0.05" value="${v.rate}" data-f="rate"></label>`}
    <div class="two"><button data-a="test">▶ Test</button>${c.src?'<button data-a="del">Remove</button>':''}</div></div>`}).join('')+
-   `<label class="add">＋ Add character images<br><span class="note">PNG, named like Milo.png</span><input type="file" accept="image/*" multiple id="charIn"></label>`;
+   `<label class="add">＋ Add character images<br><span class="note">PNG, named like Alex.png</span><input type="file" accept="image/*" multiple id="charIn"></label>`;
   $('#charIn').onchange=e=>addFiles(e.target.files,'char');
 }
 $('#chars').addEventListener('change',e=>{const card=e.target.closest('.card');const f=e.target.dataset.a2;if(!card||!f)return;const A=aifor(card.dataset.k);A[f]=f==='v'?e.target.value:+e.target.value;store.set('aivoices',aiset)});
 $('#chars').addEventListener('input',e=>{const card=e.target.closest('.card');const f=e.target.dataset.f;if(!card||!f)return;const v=vfor(card.dataset.k);v[f]=f==='uri'?e.target.value:+e.target.value;if(f==='uri')v.auto=false;store.set('voices',vset)});
 $('#chars').addEventListener('click',e=>{const a=e.target.dataset.a;const card=e.target.closest('.card');if(!a||!card)return;const k=card.dataset.k;
-  if(a==='test'){stop();try{speechSynthesis.cancel()}catch(x){}const line=k==='narrator'?'Milo stared at him.':`Hi, I'm ${card.querySelector('b').textContent}. Just date her, bro.`;
+  if(a==='test'){stop();try{speechSynthesis.cancel()}catch(x){}const line=k==='narrator'?'It was the first day of school.':`Hi, I'm ${card.querySelector('b').textContent}. This is my voice.`;
     if(engine==='ai'&&!aiFailed){try{ac().resume()}catch(x){}loadAI().then(()=>{busy('Making voice…',.5);return stepAudio({text:line,who:k})}).then(au=>{busy(null);au&&playBuf(au)}).catch(err=>{busy(null);toast('AI voice failed: '+err.message)})}
     else say(line,k)}
   if(a==='del'){const c=chars.get(k);if(!confirmBox(`Remove ${c.name}?`))return;if(c.def){removed.add('c:'+k);store.set('removed',[...removed])}else idbDel(c.id);chars.delete(k);renderChars();reparse()}});
@@ -612,7 +630,7 @@ async function addFiles(files,kind){
   store.set('removed',[...removed]);kind==='char'?renderChars():renderBgs();reparse();toast(`Added ${files.length} ${kind==='char'?'character':'background'}${files.length>1?'s':''}`);
 }
 $('#vidIn').onchange=e=>{const f=e.target.files[0];if(!f)return;vid.src=URL.createObjectURL(f);$('#vidName').textContent=f.name+' (only for this visit)';vid.currentTime=0;toast('Chat video set')};
-$('#vidName').textContent='Using the built-in gameplay clip';
+$('#vidName').textContent='No video yet: the chat uses a blurred background';
 
 /* ---------- start ---------- */
 (async()=>{
@@ -628,7 +646,7 @@ $('#vidName').textContent='Using the built-in gameplay clip';
   if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{listVoices();renderChars()};
   setEngine(engine);renderBgs();
   let txt=store.get('script',null);
-  if(txt==null){try{txt=await (await fetch('story.txt')).text()}catch(e){txt=''}store.set('script',txt)}
+  if(txt==null){txt=EXAMPLE;store.set('script',txt)}
   ta.value=txt;reparse();
   if(!('speechSynthesis' in window))toast('This browser has no text-to-speech voices');
 })();

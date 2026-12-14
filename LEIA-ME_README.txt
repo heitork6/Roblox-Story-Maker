@@ -24,6 +24,4 @@ ROBLOX STORY MAKER - how to put it online with GitHub Pages (free)
 TIPS
 - The first time you press Play, it downloads the voice AI (about 90 MB). After that it's saved.
 - "Download video" saves the story as a video file with the voices. Keep the tab open while it records.
-- To change the built-in story, replace story.txt (or just paste a new script in the app).
-- To change the built-in characters/backgrounds, replace files in "chars" and "bg"
-  (or just add them in the app).
+- Your scripts, characters and backgrounds are saved in your browser (on each device separately).
