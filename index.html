@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Story Maker</title>
+<meta name="claude:search" content="A story maker that turns a written script into an animated Roblox-style story video with characters, speech bubbles, backgrounds, group-chat scenes and text-to-speech voices. Write or paste a script, add character and background images, pick a voice for each character, then play it full screen in 16:9 or vertical Shorts format to screen-record. Works in the browser on PC and phones, like a simple visual-novel or story video generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2f8,#0d1220);--panel:light-dark(#ffffff,#161d30);--line:light-dark(#d5dcea,#263049);--ink:light-dark(#121726,#eef1f8);--mute:light-dark(#5a6378,#97a1b8);--acc:#e2231a;--acc2:#1f8bff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Poppins,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;max-width:1240px;margin:auto}
+.logo{width:34px;height:34px;background:var(--acc);border-radius:8px;transform:rotate(12deg);display:grid;place-items:center;color:#fff;font-weight:800}
+h1{font-size:22px;line-height:1.05;margin:0;font-weight:800}
+header p{margin:0;color:var(--mute);font-size:14px}
+</style>
+<header><div class="logo">S</div><div><h1>Roblox Story Maker</h1><p>Write a script, pick voices, press play, download the video.</p></div></header>
+
+<style>
+#stagewrap{max-width:1240px;margin:auto;padding:0 16px}
+#stage{background:#000;border-radius:16px;overflow:hidden;display:flex;justify-content:center;align-items:center}
+#stage.full{border-radius:0}
+canvas{display:block;max-width:100%;max-height:72vh;background:#000}
+#stage.full canvas{max-height:100vh}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+#seek{flex:1 1 200px;accent-color:var(--acc);height:44px}
+#pos{color:var(--mute);font-size:14px;min-width:90px;text-align:end}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--acc2);color:#fff}
+#now{font-size:14px;color:var(--mute);min-height:22px}
+</style>
+<div id="stagewrap">
+ <div id="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+ <div class="ctrl">
+  <button id="prev" aria-label="Previous line">⏮</button>
+  <button id="play" class="pri" style="min-width:110px">▶ Play</button>
+  <button id="next" aria-label="Next line">⏭</button>
+  <input id="seek" type="range" min="0" max="0" value="0" aria-label="Position in story">
+  <span id="pos">0 / 0</span>
+ </div>
+ <div class="ctrl">
+  <div class="seg" role="group" aria-label="Format"><button id="f169" aria-pressed="true">16:9 YouTube</button><button id="f916" aria-pressed="false">9:16 Shorts</button></div>
+  <button id="fs">⛶ Full screen</button>
+  <span class="seg"><select id="range" aria-label="What to download" style="border:0;background:var(--panel);min-height:44px;padding:0 8px"><option value="chapter">This chapter</option><option value="here">From here to the end</option><option value="all">Whole story</option></select><button id="export" class="pri" style="border-radius:0">⬇ Download video</button></span>
+  <label style="display:flex;gap:6px;align-items:center;font-size:14px">Pause between lines
+   <select id="gap"><option value="150">short</option><option value="350" selected>normal</option><option value="700">long</option></select></label>
+ </div>
+ <div id="now"></div>
+</div>
+
+<style>
+main{max-width:1240px;margin:14px auto 40px;padding:0 16px}
+.tabs{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;flex:none}
+.tabs button[aria-selected=true]{border-bottom-color:var(--acc);color:var(--acc)}
+.pane{display:none;padding:16px 0}.pane.on{display:block}
+textarea{width:100%;min-height:380px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;font:15px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.card .pic{height:150px;display:grid;place-items:center;background:linear-gradient(#5aa0ff33,#5aa0ff11);border-radius:10px;overflow:hidden}
+.card .pic img{max-height:150px;max-width:100%}
+.card .bgpic{aspect-ratio:16/9;width:100%;object-fit:cover;border-radius:10px}
+.card b{font-size:17px}
+.card label{font-size:13px;color:var(--mute);display:grid;gap:2px}
+.card select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;width:100%}
+.card input[type=range]{accent-color:var(--acc2)}
+.two{display:flex;gap:6px}.two button{flex:1;padding:0 8px}
+.add{border:2px dashed var(--line);display:grid;place-items:center;min-height:200px;text-align:center;color:var(--mute);border-radius:14px;cursor:pointer;padding:12px}
+.add input{display:none}
+.help code{background:var(--panel);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:14px}
+.help table{border-collapse:collapse;width:100%}.help td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+.note{font-size:13px;color:var(--mute)}
+#busy{position:fixed;inset:0;background:rgba(5,8,16,.72);display:none;place-items:center;z-index:9;padding:16px}
+#busy.on{display:grid}
+#busy .box{background:var(--panel);border-radius:16px;padding:20px;width:min(460px,100%);display:grid;gap:12px}
+#busy .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}#busy .bar i{display:block;height:100%;width:0;background:var(--acc)}
+#busy a{color:var(--acc2);font-weight:700}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+</style>
+<main>
+ <div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-p="pScript">Script</button>
+  <button role="tab" aria-selected="false" data-p="pChars">Characters &amp; voices</button>
+  <button role="tab" aria-selected="false" data-p="pBgs">Backgrounds</button>
+  <button role="tab" aria-selected="false" data-p="pHelp">How to</button>
+ </div>
+
+ <section class="pane on" id="pScript">
+  <div class="row">
+   <button id="fromCursor" class="pri">▶ Play from cursor</button>
+   <button id="guess">Guess speakers for “—” lines</button>
+   <button id="sample">Load “The Eleven” sample</button>
+   <button id="copy">Copy script</button>
+   <button id="clear">Clear</button>
+  </div>
+  <textarea id="script" spellcheck="false" aria-label="Story script"></textarea>
+  <p class="note">Saved automatically in this browser. Format help is in the “How to” tab.</p>
+ </section>
+
+ <section class="pane" id="pChars">
+  <div class="row" style="align-items:center"><b>Voices:</b><div class="seg" role="group" aria-label="Voice engine"><button id="eAI" aria-pressed="true">AI voices (best)</button><button id="eDev" aria-pressed="false">Device voices</button></div></div>
+  <p class="note" id="aiNote">AI voices run inside your browser. The first time, it downloads the voice AI (about 90 MB), then it's saved. Works best on a PC. Only AI voices can be downloaded in videos.</p>
+  <p class="note">Each character's name comes from its image file name (e.g. <b>Milo.png</b> → “Milo”). Use PNGs with a transparent background. Voices depend on your device: PCs and phones have different ones.</p>
+  <div id="noEn" style="display:none;background:#ffd23c;color:#111;border-radius:12px;padding:12px 14px;margin:10px 0">
+   <b>No English voices on this device</b>, so the story is read with the device's own language. Add English voices (free), then reload this page:
+   <ul style="margin:6px 0 0;padding-left:20px">
+    <li><b>Windows:</b> Configurações › Hora e idioma › Fala › Gerenciar vozes › Adicionar vozes › English (United States). Or open this page in <b>Microsoft Edge</b>, which has many natural English voices built in.</li>
+    <li><b>Android:</b> Configurações › Acessibilidade › Conversão de texto em voz › Mecanismo do Google (⚙) › Instalar dados de voz › English (United States).</li>
+    <li><b>iPhone:</b> Ajustes › Acessibilidade › Conteúdo Falado › Vozes › English.</li>
+   </ul></div>
+  <div class="grid" id="chars"></div>
+ </section>
+
+ <section class="pane" id="pBgs">
+  <p class="note">Use the background's name in the script: <code>[bg classroom]</code>. Find images on Google Images, save them, and add them here.</p>
+  <div class="grid" id="bgs"></div>
+  <h3>Group chat background video</h3>
+  <p class="note">Plays behind the phone during <code>[chat]</code> scenes. Pick a gameplay video from your PC or phone (it stays on your device).</p>
+  <div class="row"><label class="add" style="min-height:60px;flex:1">＋ Choose video<input type="file" id="vidIn" accept="video/*"></label><span id="vidName" class="note" style="align-self:center"></span></div>
+ </section>
+
+ <section class="pane help" id="pHelp">
+  <h3>Script format</h3>
+  <table>
+   <tr><td><code># CHAPTER 1 | THE NEW GIRL</code></td><td>Title card (big text | small text)</td></tr>
+   <tr><td><code>[bg classroom]</code></td><td>Change background</td></tr>
+   <tr><td><code>[show Milo, Ayema]</code></td><td>Who stands on screen (speakers are added automatically)</td></tr>
+   <tr><td><code>Milo: Just date her, bro.</code></td><td>A character talks (speech bubble + their voice)</td></tr>
+   <tr><td><code>Teacher: Sit down.</code> / <code>Everyone: AYELISTER!</code></td><td>Names without an image talk off screen</td></tr>
+   <tr><td><code>Milo stared at him.</code></td><td>Any other line is the narrator</td></tr>
+   <tr><td><code>[chat THE ELEVEN]</code> … <code>[/chat]</code></td><td>Group chat on a phone over the gameplay video. Inside: <code>Ryan: SLEEPOVER</code> is a message, <code>* Ayema joined</code> is a grey notice, <code>** 11 MEMBERS</code> is a highlighted banner</td></tr>
+   <tr><td><code>[fx sakura]</code> / <code>[fx none]</code></td><td>Anime cherry blossoms on/off</td></tr>
+   <tr><td><code>— Bro, what?</code></td><td>Dialogue without a name: press “Guess speakers”, then fix any wrong names</td></tr>
+  </table>
+  <h3>Downloading your video</h3>
+  <p>Pick <b>This chapter</b>, <b>From here to the end</b> or <b>Whole story</b>, then press <b>⬇ Download video</b>. It first makes all the voices, then records the story in real time (a 10-minute story takes 10 minutes). Keep this tab open and on screen while it records. You get an MP4 (or a WebM on some browsers, which YouTube also accepts).</p>
+  <p class="note">Tip: YouTube allows 15 minutes for unverified channels, so “This chapter” is handy for making parts.</p>
+  <p><b>Screen recording also works:</b> on PC press <code>Win + Alt + R</code>; on phones use the screen recorder.</p>
+  <p class="note">Tip: choose “9:16 Shorts” to make YouTube Shorts and TikToks.</p>
+ </section>
+</main>
+<div id="toast"></div>
+<div id="busy" role="dialog" aria-live="polite"><div class="box"><b id="busyMsg">Working…</b><div class="bar"><i id="busyBar"></i></div><div id="busyExtra" class="note"></div><button id="busyCancel">Cancel</button></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,2200)};
+const store={get(k,d){try{const v=localStorage.getItem('rsm.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('rsm.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- IndexedDB for user-added files ---------- */
+let db=null;
+function idb(){return new Promise(res=>{try{const r=indexedDB.open('rsm',1);r.onupgradeneeded=()=>r.result.createObjectStore('assets',{keyPath:'id'});r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
+function idbAll(){return new Promise(res=>{if(!db)return res([]);try{const q=db.transaction('assets').objectStore('assets').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])}catch(e){res([])}})}
+function idbPut(o){try{db&&db.transaction('assets','readwrite').objectStore('assets').put(o)}catch(e){}}
+function idbDel(id){try{db&&db.transaction('assets','readwrite').objectStore('assets').delete(id)}catch(e){}}
+
+/* ---------- assets ---------- */
+const DEF_CHARS=['Elevenz','Ayema','Polister','Milo','Ryan','Kira','Noah','Luna','Zane','Jax','Sophie'];
+const GIRLS=new Set(['polister','kira','luna','sophie']);
+const DEF_BGS=['hallway','classroom','cafeteria','bus','campground','campfire','trail','livingroom','kitchen'];
+const chars=new Map();   // key lower -> {name,img,trim:{x,y,w,h},id,def}
+const bgs=new Map();     // key lower -> {name,img,id,def}
+let removed=new Set(store.get('removed',[]));
+const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.playsInline=true;vid.src='chat.mp4';
+const cleanName=f=>f.replace(/\.[^.]+$/,'').replace(/_\d+$/,'').trim();
+
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+function trim(img){
+  const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight,x=c.getContext('2d');
+  x.drawImage(img,0,0);let d;try{d=x.getImageData(0,0,w,h).data}catch(e){return{x:0,y:0,w,h}}
+  let x0=w,y0=h,x1=0,y1=0;
+  for(let y=0;y<h;y+=2)for(let X=0;X<w;X+=2){if(d[(y*w+X)*4+3]>20){if(X<x0)x0=X;if(X>x1)x1=X;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<=x0)return{x:0,y:0,w,h};
+  // head box for chat avatars: top 30%
+  let hx0=w,hx1=0;const lim=y0+(y1-y0)*0.3;
+  for(let y=y0;y<lim;y+=2)for(let X=0;X<w;X+=2){if(d[(y*w+X)*4+3]>20){if(X<hx0)hx0=X;if(X>hx1)hx1=X}}
+  return{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,hx:(hx0+hx1)/2,hs:Math.max(hx1-hx0,(y1-y0)*0.25)};
+}
+async function addChar(name,src,id,def){const img=await loadImg(src);if(!img)return;chars.set(name.toLowerCase(),{name,img,trim:trim(img),id,def})}
+async function addBg(name,src,id,def){const img=await loadImg(src);if(!img)return;bgs.set(name.toLowerCase(),{name,img,id,def})}
+
+/* ---------- voices ---------- */
+let voices=[];let vset=store.get('voices',{});
+let hasEn=false;
+function listVoices(){const all=speechSynthesis.getVoices();const en=all.filter(v=>/^en/i.test(v.lang));hasEn=en.length>0;
+  voices=en.concat(all.filter(v=>!/^en/i.test(v.lang)));const b=document.querySelector('#noEn');if(b)b.style.display=(hasEn||engine==='ai')?'none':'block'}
+const FEM=/female|woman|zira|aria|jenny|samantha|karen|moira|tessa|fiona|victoria|susan|hazel|libby|sonia|natasha|emma|ava|allison|serena|kate|nicky|clara|michelle|salli|joanna|kendra|ivy/i;
+function defaultVoice(key,idx){
+  const girl=GIRLS.has(key);
+  const base=hasEn?voices.filter(v=>/^en/i.test(v.lang)):voices;const pool=base.filter(v=>girl?FEM.test(v.name):!FEM.test(v.name));const p=pool.length?pool:base;
+  const v=p[idx%Math.max(1,p.length)];
+  const pitches=girl?[1.25,1.1,1.4,1.0]:[1.0,0.8,1.15,0.9,1.3,0.7,1.05];
+  return{uri:v?v.voiceURI:'',pitch:pitches[idx%pitches.length],rate:1.05};
+}
+function vfor(key){
+  const cur=vset[key];const curV=cur&&voices.find(v=>v.voiceURI===cur.uri);
+  if(!cur||(!cur.uri&&voices.length)||(cur.auto&&hasEn&&curV&&!/^en/i.test(curV.lang))){const keys=[...chars.keys(),'narrator','everyone','teacher'];const i=Math.max(0,keys.indexOf(key));
+    vset[key]=key==='narrator'?{uri:(voices.find(v=>/uk|gb|george|daniel|ryan/i.test(v.name+v.lang))||voices[0]||{}).voiceURI||'',pitch:0.95,rate:1.05}:defaultVoice(key,i);vset[key].auto=true}
+  return vset[key];
+}
+function normTTS(t){
+  return t.replace(/—/g,', ').replace(/Pfft/gi,'pff').replace(/#/g,'hashtag ').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'')
+   .replace(/\b[A-Z][A-Z']+\b/g,w=>w==='I'?w:w.toLowerCase()).replace(/\bi\b/g,'I').replace(/\bi'm\b/g,"I'm").replace(/_\d+/g,'');
+}
+let speakTok=0;
+function say(text,key,tok){
+  return new Promise(res=>{
+    const clean=normTTS(text);
+    if(!/[a-z0-9]/i.test(clean)||!('speechSynthesis' in window)){setTimeout(res,1000);return}
+    const cfg=vfor(key);const u=new SpeechSynthesisUtterance(clean);
+    const v=speechSynthesis.getVoices().find(v=>v.voiceURI===cfg.uri);if(v){u.voice=v;u.lang=v.lang}
+    u.pitch=cfg.pitch;u.rate=cfg.rate;
+    let done=false;const fin=()=>{if(!done){done=true;clearTimeout(h);res()}};
+    u.onend=fin;u.onerror=fin;
+    const h=setTimeout(fin,3500+clean.length*110/cfg.rate);
+    speechSynthesis.speak(u);
+  });
+}
+let actx=null;
+function ping(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime;
+  [[1320,0,.18],[1760,.07,.22]].forEach(([f,d,l])=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.18,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+l);o.connect(g);g.connect(actx.destination);if(recDest)g.connect(recDest);o.start(t+d);o.stop(t+d+l)})}catch(e){}}
+
+/* ---------- AI voices (Kokoro, runs in a worker) ---------- */
+let engine=store.get('engine','ai');let aiFailed=false;
+const useAI=()=>engine==='ai'&&!aiFailed;
+const KV=[['af_heart','Heart (girl, US)'],['af_bella','Bella (girl, US)'],['af_nicole','Nicole (girl, US, soft)'],['af_sarah','Sarah (girl, US)'],['af_sky','Sky (girl, US)'],['af_aoede','Aoede (girl, US)'],['af_kore','Kore (girl, US)'],['af_nova','Nova (girl, US)'],['af_alloy','Alloy (girl, US)'],['af_river','River (girl, US)'],['af_jessica','Jessica (girl, US)'],['bf_emma','Emma (girl, UK)'],['bf_isabella','Isabella (girl, UK)'],['bf_alice','Alice (girl, UK)'],['bf_lily','Lily (girl, UK)'],['am_michael','Michael (boy, US)'],['am_puck','Puck (boy, US, energetic)'],['am_fenrir','Fenrir (boy, US)'],['am_onyx','Onyx (boy, US, deep)'],['am_liam','Liam (boy, US)'],['am_echo','Echo (boy, US)'],['am_eric','Eric (boy, US)'],['am_adam','Adam (boy, US)'],['am_santa','Santa (US, jolly)'],['bm_george','George (man, UK)'],['bm_fable','Fable (man, UK)'],['bm_daniel','Daniel (man, UK)'],['bm_lewis','Lewis (man, UK)'],['mix','Crowd (3 voices)']];
+const AIDEF={narrator:'bm_george',elevenz:'am_puck',ayema:'am_onyx',milo:'am_michael',ryan:'am_liam',noah:'bm_daniel',zane:'am_fenrir',jax:'am_echo',teacher:'bm_lewis',polister:'af_heart',kira:'af_bella',luna:'af_sky',sophie:'bf_emma',everyone:'mix'};
+let aiset=store.get('aivoices',{});
+function aifor(key){
+  if(!aiset[key]){const i=Math.max(0,[...chars.keys()].indexOf(key));
+    aiset[key]={v:AIDEF[key]||(GIRLS.has(key)?['af_nicole','af_sarah','bf_isabella','af_kore'][i%4]:['am_eric','bm_fable','am_adam','am_echo'][i%4]),speed:1.05}}
+  return aiset[key];
+}
+let worker=null,aiReady=null,genId=0;const pending=new Map();const acache=new Map();
+function loadAI(){
+  if(aiReady)return aiReady;
+  aiReady=new Promise((res,rej)=>{
+    try{worker=new Worker('worker.js',{type:'module'})}catch(e){aiReady=null;rej(e);return}
+    const files={};
+    worker.onmessage=e=>{const m=e.data;
+      if(m.type==='progress'){const p=m.p||{};if(p.file&&p.total){files[p.file]=[p.loaded||0,p.total];let L=0,T=0;for(const f of Object.values(files)){L+=f[0];T+=f[1]}busy(`Downloading the voice AI (only the first time)… ${(L/1e6).toFixed(0)} of ${(T/1e6).toFixed(0)} MB`,T?L/T:0)}}
+      else if(m.type==='ready'){busy(null);res()}
+      else if(m.type==='audio'){const p=pending.get(m.id);pending.delete(m.id);if(p)p.res({audio:m.audio,sr:m.sr})}
+      else if(m.type==='error'){if(m.id!=null){const p=pending.get(m.id);pending.delete(m.id);if(p)p.rej(new Error(m.msg))}else{busy(null);aiReady=null;worker.terminate();worker=null;rej(new Error(m.msg))}}};
+    worker.onerror=e=>{busy(null);aiReady=null;rej(new Error(e.message||'The voice AI could not start'))};
+    busy('Loading the voice AI…',0,()=>{busy(null)});
+    worker.postMessage({type:'load'});
+  });
+  return aiReady;
+}
+function gen(text,voice,speed){return new Promise((res,rej)=>{const id=++genId;pending.set(id,{res,rej});worker.postMessage({type:'gen',id,text,voice,speed})})}
+function mixAud(list){const off=900;const sr=list[0].sr;const L=Math.max(...list.map((a,i)=>a.audio.length+i*off));const out=new Float32Array(L);list.forEach((a,i)=>{for(let j=0;j<a.audio.length;j++)out[j+i*off]+=a.audio[j]/2.2});return{audio:out,sr}}
+function stepAudio(s){
+  const text=normTTS(s.text||'').trim();
+  if(!/[a-z0-9]/i.test(text))return Promise.resolve(null);
+  const key=s.who==='everyone'||s.who==='all'?'everyone':s.who;const a=aifor(key);
+  const k=a.v+'|'+a.speed+'|'+text;
+  if(!acache.has(k)){
+    const p=a.v==='mix'?Promise.all(['am_liam','af_bella','am_michael'].map(v=>gen(text,v,a.speed))).then(mixAud):gen(text,a.v,a.speed);
+    p.catch(()=>acache.delete(k));acache.set(k,p);
+  }
+  return acache.get(k);
+}
+function ac(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();return actx}
+let recDest=null,curSrc=null;
+function playBuf(a){return new Promise(res=>{const c=ac();const b=c.createBuffer(1,a.audio.length,a.sr);b.getChannelData(0).set(a.audio);
+  const src=c.createBufferSource();src.buffer=b;src.connect(c.destination);if(recDest)src.connect(recDest);curSrc=src;src.onended=()=>{if(curSrc===src)curSrc=null;res()};src.start()})}
+let busyCancel=null;
+function busy(msg,frac,onCancel,extra){const b=$('#busy');if(msg==null){b.classList.remove('on');busyCancel=null;return}
+  b.classList.add('on');$('#busyMsg').textContent=msg;$('#busyBar').style.width=Math.round((frac||0)*100)+'%';
+  if(onCancel!==undefined)busyCancel=onCancel;$('#busyCancel').style.display=busyCancel?'':'none';
+  if(extra!==undefined){const x=$('#busyExtra');x.textContent='';if(extra)x.append(extra)}}
+$('#busyCancel').onclick=()=>{const f=busyCancel;busy(null);$('#busyCancel').textContent='Cancel';f&&f()};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- parse script ---------- */
+let steps=[];
+function parse(txt){
+  const out=[];let st={bg:null,cast:[],fx:'none'};let chat=null;let line=0;
+  for(const raw of txt.split('\n')){line++;const l=raw.trim();if(!l)continue;
+    let m;
+    if(m=l.match(/^\[bg\s+(.+?)\]$/i)){st.bg=m[1].trim().toLowerCase();continue}
+    if(m=l.match(/^\[show\s*(.*?)\]$/i)){st.cast=m[1].split(',').map(s=>s.trim()).filter(Boolean);continue}
+    if(m=l.match(/^\[fx\s+(.+?)\]$/i)){st.fx=m[1].trim().toLowerCase();continue}
+    if(m=l.match(/^\[chat\s*(.*?)\]$/i)){chat={title:m[1].trim()||'Group chat',msgs:[]};continue}
+    if(/^\[\/chat\]$/i.test(l)){chat=null;continue}
+    if(m=l.match(/^#\s*(.+)$/)){const [a,b]=m[1].split('|').map(s=>s.trim());out.push({kind:'card',big:a,small:b||'',text:[a,b].filter(Boolean).join('. '),who:'narrator',line,bg:st.bg});continue}
+    if(chat){
+      let item;
+      if(m=l.match(/^\*\*\s*(.+)$/))item={k:'head',text:m[1],who:'narrator'};
+      else if(m=l.match(/^\*\s*(.+)$/))item={k:'note',text:m[1],who:'narrator'};
+      else if((m=l.match(/^([^:]{1,24}):\s*(.*)$/)))item={k:'msg',name:m[1].trim(),text:m[2],who:m[1].trim().toLowerCase()};
+      else item={k:'note',text:l,who:'narrator'};
+      chat.msgs=chat.msgs.concat([item]);
+      out.push({kind:'chat',chat:{title:chat.title,msgs:chat.msgs},item,text:item.text,who:item.who,line,bg:st.bg});continue;
+    }
+    m=l.match(/^([^:]{1,24}):\s*(.+)$/);
+    const nm=m&&m[1].trim().toLowerCase();
+    if(m&&(chars.has(nm)||['everyone','teacher','all'].includes(nm)||/^[A-Z][\w ]{0,20}$/.test(m[1].trim())&&m[1].trim().split(' ').length<=2)){
+      const key=nm==='all'?'everyone':nm;
+      if(chars.has(key)&&!st.cast.some(c=>c.toLowerCase()===key))st.cast=st.cast.concat([chars.get(key).name]);
+      out.push({kind:'line',who:key,name:m[1].trim(),text:m[2],cast:st.cast.slice(),bg:st.bg,fx:st.fx,line});
+    }else{
+      out.push({kind:'narr',who:'narrator',text:l.replace(/^\*+\s*/,''),cast:st.cast.slice(),bg:st.bg,fx:st.fx,line});
+    }
+  }
+  // first bg fallback
+  let lastBg=null;for(const s of out){if(s.bg)lastBg=s.bg;else s.bg=lastBg}
+  return out;
+}
+
+/* ---------- drawing ---------- */
+let W=1920,H=1080,portrait=false;
+const U=()=>portrait?W/1080:H/1080;
+const FONT=(w,px)=>`${w} ${Math.round(px)}px Poppins, system-ui, sans-serif`;
+function cover(img,blur){
+  if(!img){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5aa9ff');g.addColorStop(1,'#2b5a9e');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);return}
+  const iw=img.videoWidth||img.naturalWidth,ih=img.videoHeight||img.naturalHeight;if(!iw)return;
+  const s=Math.max(W/iw,H/ih);ctx.save();if(blur)ctx.filter=`blur(${blur}px) brightness(.55)`;
+  ctx.drawImage(img,(W-iw*s)/2,(H-ih*s)/2,iw*s,ih*s);ctx.restore();
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function wrap(text,maxw){const ws=text.split(/\s+/);const lines=[];let cur='';for(const w of ws){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width<=maxw||!cur)cur=t;else{lines.push(cur);cur=w}}if(cur)lines.push(cur);return lines}
+const shout=t=>{const L=t.replace(/[^A-Za-z]/g,'');return L.length>=3&&L.replace(/[^A-Z]/g,'').length/L.length>.8};
+const ease=t=>{t=Math.min(1,Math.max(0,t));const c=1.7;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
+let petals=null;
+function sakura(now){
+  if(!petals){petals=Array.from({length:90},(_,i)=>({x:Math.random(),y:Math.random(),r:6+Math.random()*10,v:.03+Math.random()*.05,s:Math.random()*6}))}
+  ctx.save();ctx.fillStyle='rgba(255,150,200,.18)';ctx.fillRect(0,0,W,H);
+  for(const p of petals){const y=((p.y+now/1000*p.v)%1)*H,x=(p.x+Math.sin(now/900+p.s)*.02)*W;ctx.fillStyle='rgba(255,185,215,.9)';ctx.beginPath();ctx.ellipse(x,y,p.r*U(),p.r*.6*U(),now/700+p.s,0,7);ctx.fill()}
+  ctx.restore();
+}
+function charLayout(cast){
+  const n=cast.length;const f=[0,.59,.565,.53,.48,.435,.4,.37,.35,.333,.32,.305][Math.min(n,11)]||.3;
+  const h=portrait?W*f*1.15:H*f;
+  const xs=n===2?[W*.3,W*.7]:cast.map((_,i)=>W*(i+1)/(n+1));
+  return{h,xs};
+}
+function drawScene(s,now,t){
+  cover(bgs.get(s.bg)?.img);
+  // bottom shade
+  const g=ctx.createLinearGradient(0,H*.55,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.3)');ctx.fillStyle=g;ctx.fillRect(0,H*.55,W,H*.45);
+  if(s.fx==='sakura')sakura(now);
+  const cast=s.cast.map(n=>chars.get(n.toLowerCase())).filter(Boolean);
+  const {h,xs}=charLayout(cast);const heads={};const u=U();
+  cast.forEach((c,i)=>{
+    const key=c.name.toLowerCase();const sp=s.kind==='line'&&s.who===key;
+    let hh=h*(sp?1.07:1);const tr=c.trim;let ww=tr.w*hh/tr.h;const maxw=cast.length>1?W/(cast.length+.5)*1.25:W*.5;
+    if(ww>maxw){ww=maxw;hh=tr.h*ww/tr.w}
+    const bob=sp?Math.abs(Math.sin(now/170))*6*u:0;
+    const x=xs[i]-ww/2,y=H-30*u-hh-bob;
+    ctx.save();
+    if(s.kind==='line'&&!sp&&['everyone'].indexOf(s.who)<0&&chars.has(s.who))ctx.filter='brightness(.62)';
+    ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(xs[i],H-28*u,ww*.45,14*u,0,0,7);ctx.fill();
+    ctx.drawImage(c.img,tr.x,tr.y,tr.w,tr.h,x,y,ww,hh);ctx.restore();
+    heads[key]={x:xs[i],top:y};
+    ctx.font=FONT(700,(cast.length<7?30:25)*u);ctx.textAlign='center';ctx.lineWidth=6*u;ctx.strokeStyle='#000';ctx.fillStyle='#fff';ctx.lineJoin='round';
+    ctx.strokeText(c.name,xs[i],y-16*u);ctx.fillText(c.name,xs[i],y-16*u);
+  });
+  ctx.textAlign='left';
+  if(s.kind==='narr'){
+    ctx.font=FONT(500,(portrait?50:46)*u);const lines=wrap(s.text,(portrait?W*.86:1500*u));const lh=62*u*(portrait?1.08:1);
+    const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+80*u,bh=lines.length*lh+46*u,top=(portrait?200:40)*u;
+    ctx.globalAlpha=Math.min(1,t/200);rr(W/2-bw/2,top,bw,bh,26*u);ctx.fillStyle='rgba(10,10,22,.75)';ctx.fill();
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='top';lines.forEach((l,i)=>ctx.fillText(l,W/2,top+22*u+i*lh));ctx.globalAlpha=1;ctx.textAlign='left';
+  }else if(s.kind==='line'){
+    const sh=shout(s.text);ctx.font=FONT(700,(sh?52:46)*u*(portrait?1.08:1));
+    const lines=wrap(s.text,(portrait?W*.8:760*u));const lh=ctx.measureText('M').width*1.6+8*u;
+    const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+70*u,bh=lines.length*lh+40*u;
+    const hd=heads[s.who];let hx,by2;
+    if(hd){hx=hd.x;by2=hd.top-90*u}else{hx=W/2;by2=s.who==='teacher'?((portrait?260:70)*u+bh):(cast.length?H-30*u-h-90*u:H*.45)}
+    let bx=Math.min(Math.max(hx-bw/2,20*u),W-20*u-bw),by=Math.max(by2-bh,20*u);by2=by+bh;
+    const k=ease(t/220);ctx.save();ctx.translate(hx,by2);ctx.scale(k,k);ctx.translate(-hx,-by2);
+    ctx.lineWidth=(sh?6:4)*u;ctx.strokeStyle=sh?'#dc2828':'#282828';ctx.fillStyle='#fff';
+    rr(bx,by,bw,bh,30*u);ctx.fill();ctx.stroke();
+    if(hd){const tx=Math.min(Math.max(hx,bx+40*u),bx+bw-40*u);ctx.beginPath();ctx.moveTo(tx-22*u,by2-2*u);ctx.lineTo(tx,by2+34*u);ctx.lineTo(tx+22*u,by2-2*u);ctx.fill();ctx.stroke();ctx.fillRect(tx-20*u,by2-8*u,40*u,8*u)}
+    ctx.fillStyle='#191919';ctx.textBaseline='top';ctx.textAlign='center';lines.forEach((l,i)=>ctx.fillText(l,bx+bw/2,by+20*u+i*lh));ctx.textAlign='left';
+    if(!hd){ctx.font=FONT(700,30*u);const nw=ctx.measureText(s.name).width;rr(bx+24*u,by-28*u,nw+30*u,44*u,14*u);ctx.fillStyle=s.who==='teacher'?'#c8c8c8':'#ffd23c';ctx.fill();ctx.fillStyle='#141414';ctx.fillText(s.name,bx+39*u,by-22*u)}
+    ctx.restore();
+  }
+}
+const COLS=['#ff5a5a','#3caaff','#ff78c8','#5ad278','#ffaa28','#fad23c','#9696aa','#b478ff','#ff6e28','#3cdcdc','#f08ca0'];
+const colFor=n=>{const k=[...chars.keys()].indexOf((n||'').toLowerCase());return k<0?'#cfd3dc':COLS[k%COLS.length]};
+function avatar(c,x,y,sz,name){
+  ctx.save();ctx.beginPath();ctx.arc(x+sz/2,y+sz/2,sz/2,0,7);ctx.fillStyle=colFor(name);ctx.fill();ctx.clip();
+  if(c){const tr=c.trim,s=tr.hs||tr.w*.5;ctx.drawImage(c.img,(tr.hx||tr.x+tr.w/2)-s/2,tr.y,s,s,x,y,sz,sz)}
+  else{ctx.fillStyle='#fff';ctx.font=FONT(800,sz*.45);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText((name||'?')[0].toUpperCase(),x+sz/2,y+sz/2+2)}
+  ctx.restore();
+}
+function drawChat(s,now,t){
+  if(vid.readyState>=2)cover(vid);else cover(bgs.get(s.bg)?.img,12);
+  ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(0,0,W,H);
+  const u=portrait?W/1080*1.45:H/1080;const PW=640*u,PH=Math.min(1010*u,H*.94),PX=(W-PW)/2,PY=(H-PH)/2;
+  rr(PX-14*u,PY-14*u,PW+28*u,PH+28*u,60*u);ctx.fillStyle='#0f0f12';ctx.fill();
+  rr(PX,PY,PW,PH,48*u);ctx.fillStyle='#1e1f24';ctx.fill();
+  ctx.save();rr(PX,PY,PW,PH,48*u);ctx.clip();ctx.fillStyle='#2c2e36';ctx.fillRect(PX,PY,PW,130*u);ctx.restore();
+  rr(PX+PW/2-70*u,PY+14*u,140*u,22*u,11*u);ctx.fillStyle='#0f0f12';ctx.fill();
+  ctx.beginPath();ctx.arc(PX+60*u,PY+84*u,32*u,0,7);ctx.fillStyle='#5a6ef0';ctx.fill();
+  ctx.fillStyle='#fff';ctx.font=FONT(800,26*u);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('#',PX+60*u,PY+86*u);
+  ctx.textAlign='left';ctx.textBaseline='top';ctx.font=FONT(700,32*u);ctx.fillText(s.chat.title,PX+108*u,PY+50*u);
+  const members=new Set(s.chat.msgs.filter(m=>m.k==='msg').map(m=>m.who)).size;
+  ctx.font=FONT(500,22*u);ctx.fillStyle='#aab0c0';ctx.fillText(members?members+' active':'group chat',PX+108*u,PY+92*u);
+  rr(PX+24*u,PY+PH-92*u,PW-48*u,58*u,29*u);ctx.fillStyle='#373a44';ctx.fill();ctx.fillStyle='#8c91a0';ctx.font=FONT(500,24*u);ctx.fillText('Message...',PX+50*u,PY+PH-76*u);
+  const top=PY+150*u;let y=PY+PH-115*u;const fm=FONT(500,28*u);
+  ctx.save();ctx.beginPath();ctx.rect(PX,top,PW,y-top+10*u);ctx.clip();
+  const msgs=s.chat.msgs;
+  for(let i=msgs.length-1;i>=0&&y>top;i--){
+    const m=msgs[i];const isNew=i===msgs.length-1;const slide=isNew?(1-ease(t/250))*40*u:0;
+    ctx.globalAlpha=isNew?Math.min(1,t/150):1;
+    if(m.k==='msg'){
+      ctx.font=fm;const emo=!/[A-Za-z0-9#?!]/.test(m.text);
+      const lines=emo?[m.text]:wrap(m.text,400*u);const bh=emo?110*u:(40*lines.length+62)*u;const y0=y-bh+slide;
+      avatar(chars.get(m.who),PX+22*u,y0,62*u,m.name);
+      ctx.font=FONT(700,22*u);ctx.fillStyle=colFor(m.name);ctx.fillText(m.name,PX+100*u,y0-2*u);
+      if(emo){ctx.font=FONT(500,72*u);ctx.fillStyle='#fff';ctx.fillText(m.text,PX+102*u,y0+28*u)}
+      else{ctx.font=fm;const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+40*u;rr(PX+96*u,y0+30*u,bw,bh-38*u,20*u);ctx.fillStyle='#3a3d48';ctx.fill();ctx.fillStyle='#f0f0f5';lines.forEach((l,j)=>ctx.fillText(l,PX+116*u,y0+38*u+j*40*u))}
+      y=y0-14*u;
+    }else if(m.k==='note'){
+      ctx.font=FONT(500,22*u);const lines=wrap(m.text,520*u);const bh=(32*lines.length+20)*u;const y0=y-bh+slide;
+      lines.forEach((l,j)=>{const w=ctx.measureText(l).width;rr(PX+PW/2-w/2-18*u,y0+4*u+j*32*u,w+36*u,30*u,15*u);ctx.fillStyle='#32343c';ctx.fill();ctx.fillStyle='#b9bed0';ctx.textAlign='center';ctx.fillText(l,PX+PW/2,y0+6*u+j*32*u);ctx.textAlign='left'});
+      y=y0-14*u;
+    }else{
+      ctx.font=FONT(700,30*u);const lines=wrap(m.text,520*u);const bh=(44*lines.length+22)*u;const y0=y-bh+slide;
+      const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+50*u;rr(PX+PW/2-bw/2,y0,bw,bh-6*u,18*u);ctx.fillStyle='#5865f2';ctx.fill();
+      ctx.fillStyle='#fff';ctx.textAlign='center';lines.forEach((l,j)=>ctx.fillText(l,PX+PW/2,y0+10*u+j*44*u));ctx.textAlign='left';
+      y=y0-14*u;
+    }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+function drawCard(s,t){
+  const img=bgs.get(s.bg)?.img;cover(img,16);
+  const u=U(),k=Math.min(1,t/300);ctx.globalAlpha=k;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  const big=portrait?100:120,small=portrait?60:70;
+  ctx.font=FONT(800,big*u);let sc=Math.min(1,W*.92/ctx.measureText(s.big).width);ctx.save();ctx.translate(W/2,H*.44);ctx.scale(sc,sc);ctx.lineWidth=14*u;ctx.strokeStyle='#000';ctx.fillStyle='#fff';ctx.strokeText(s.big,0,0);ctx.fillText(s.big,0,0);ctx.restore();
+  if(s.small){ctx.font=FONT(800,small*u);sc=Math.min(1,W*.92/ctx.measureText(s.small).width);ctx.save();ctx.translate(W/2,H*.44+120*u);ctx.scale(sc,sc);ctx.lineWidth=12*u;ctx.strokeStyle='#000';ctx.fillStyle='#ffd250';ctx.strokeText(s.small,0,0);ctx.fillText(s.small,0,0);ctx.restore()}
+  ctx.globalAlpha=1;ctx.textAlign='left';ctx.textBaseline='alphabetic';
+}
+function drawEmpty(){cover(null);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font=FONT(800,70*U());ctx.fillText('Write a script below',W/2,H/2);ctx.textAlign='left'}
+
+/* ---------- player ---------- */
+let idx=0,playing=false,stepT0=performance.now();
+function frame(now){
+  const s=steps[idx];const t=now-stepT0;
+  ctx.textBaseline='alphabetic';
+  if(!s)drawEmpty();else if(s.kind==='card')drawCard(s,t);else if(s.kind==='chat')drawChat(s,now,t);else drawScene(s,now,t);
+  requestAnimationFrame(frame);
+}
+function show(i){idx=Math.max(0,Math.min(i,steps.length-1));stepT0=performance.now();$('#seek').value=idx;$('#pos').textContent=`${steps.length?idx+1:0} / ${steps.length}`;
+  const s=steps[idx];$('#now').textContent=s?`Line ${s.line}: ${s.kind==='card'?s.big:(s.name?s.name+': ':'')+s.text}`:'';
+  if(s&&s.kind==='chat'){vid.play().catch(()=>{})}else vid.pause();
+}
+async function run(end){
+  if(end==null)end=steps.length-1;
+  const tok=++speakTok;
+  while(playing&&idx<=end&&idx<steps.length&&tok===speakTok){
+    const s=steps[idx];let audio=null;
+    if(useAI()){
+      for(let j=1;j<=3;j++)if(steps[idx+j]&&idx+j<=end)stepAudio(steps[idx+j]).catch(()=>{});
+      if(!exporting)$('#now').textContent='Making voice…';
+      try{audio=await stepAudio(s)}catch(e){console.warn(e)}
+      if(tok!==speakTok)return false;
+    }
+    show(idx);
+    if(s.kind==='chat'&&s.item.k==='msg')ping();
+    if(useAI()){if(audio)await playBuf(audio);else await sleep(1000)}
+    else await say(s.text,s.who==='everyone'?'everyone':s.who,tok);
+    if(tok!==speakTok)return false;
+    await sleep(+$('#gap').value+(s.kind==='card'?600:0));
+    if(tok!==speakTok||!playing)return false;
+    if(idx>=end){stop();return true}
+    idx++;
+  }
+  return false;
+}
+async function play(){if(!steps.length)return;try{speechSynthesis.cancel()}catch(e){}
+  playing=true;$('#play').textContent='⏸ Pause';
+  if(engine==='ai'&&!aiFailed){try{ac().resume()}catch(e){}
+    try{await loadAI()}catch(e){aiFailed=true;toast('The AI voices could not load ('+e.message+'). Using device voices.')}
+    if(!playing)return}
+  run()}
+function stop(){playing=false;speakTok++;try{speechSynthesis.cancel()}catch(e){}try{curSrc&&curSrc.stop()}catch(e){}curSrc=null;$('#play').textContent='▶ Play'}
+let exporting=false;
+$('#export').onclick=async()=>{
+  if(!steps.length)return;
+  if(engine!=='ai'){toast('Switch to AI voices (Characters & voices tab) to download videos');return}
+  if(!window.MediaRecorder||!cv.captureStream){toast('This browser cannot record videos. Try Chrome or Edge on a PC.');return}
+  stop();try{ac().resume()}catch(e){}
+  let a=0,b=steps.length-1;const r=$('#range').value;
+  if(r==='here')a=idx;
+  else if(r==='chapter'){a=idx;while(a>0&&steps[a].kind!=='card')a--;b=a+1;while(b<steps.length&&steps[b].kind!=='card')b++;b--;if(b<a)b=a}
+  try{await loadAI()}catch(e){aiFailed=true;toast('The AI voices could not load: '+e.message);return}
+  let cancelled=false;const cancel=()=>{cancelled=true;stop()};
+  for(let i=a;i<=b;i++){if(cancelled)return;busy(`Making the voices… line ${i-a+1} of ${b-a+1}`,(i-a)/(b-a+1),cancel,'');try{await stepAudio(steps[i])}catch(e){}}
+  if(cancelled)return;
+  const c=ac();recDest=c.createMediaStreamDestination();
+  const ms=new MediaStream([...cv.captureStream(30).getVideoTracks(),...recDest.stream.getAudioTracks()]);
+  const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  const mt=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||'';
+  let rec;try{rec=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:8000000}:{videoBitsPerSecond:8000000})}catch(e){recDest=null;busy(null);toast('Recording failed to start: '+e.message);return}
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const stopped=new Promise(res=>rec.onstop=res);
+  exporting=true;idx=a;show(a);await sleep(300);rec.start(1000);
+  const mins=Math.max(1,Math.round(steps.slice(a,b+1).reduce((t,s)=>t+1+(s.text||'').length*0.065,0)/60));
+  busy('Recording the video… keep this tab open and on screen',0,cancel,`About ${mins} min. The story plays in the background of this box.`);
+  $('#busy').style.background='rgba(5,8,16,.25)';
+  const tick=setInterval(()=>{if(exporting)$('#busyBar').style.width=Math.round((idx-a)/(b-a+1)*100)+'%'},500);
+  playing=true;const ok=await run(b);await sleep(600);
+  clearInterval(tick);exporting=false;try{rec.stop()}catch(e){}await stopped;recDest=null;$('#busy').style.background='';
+  if(!ok||cancelled){busy(null);toast('Download cancelled');return}
+  const type=(rec.mimeType||mt||'video/webm');const ext=type.includes('mp4')?'mp4':'webm';
+  const blob=new Blob(chunks,{type});const url=URL.createObjectURL(blob);
+  const name=(steps[a].kind==='card'?steps[a].big+' '+(steps[a].small||''):'story').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'.'+ext;
+  const link=document.createElement('a');link.href=url;link.download=name;link.textContent='Download again ('+(blob.size/1e6).toFixed(0)+' MB)';
+  document.body.appendChild(link);link.click();link.remove();
+  const again=link.cloneNode(true);busy('Video ready! It was saved to your Downloads.',1,()=>{},again);$('#busyCancel').textContent='Close';
+};
+$('#play').onclick=()=>playing?stop():play();
+$('#prev').onclick=()=>{const p=playing;stop();show(idx-1);if(p)play()};
+$('#next').onclick=()=>{const p=playing;stop();show(idx+1);if(p)play()};
+$('#seek').oninput=e=>{stop();show(+e.target.value)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key===' '){e.preventDefault();$('#play').click()}else if(e.key==='ArrowRight')$('#next').click();else if(e.key==='ArrowLeft')$('#prev').click()});
+function setFormat(p){portrait=p;W=p?1080:1920;H=p?1920:1080;cv.width=W;cv.height=H;$('#f169').setAttribute('aria-pressed',!p);$('#f916').setAttribute('aria-pressed',p);store.set('portrait',p)}
+$('#f169').onclick=()=>setFormat(false);$('#f916').onclick=()=>setFormat(true);
+$('#fs').onclick=async()=>{const st=$('#stage');try{if(document.fullscreenElement)await document.exitFullscreen();else await (st.requestFullscreen?st.requestFullscreen():st.webkitRequestFullscreen())}catch(e){st.classList.toggle('full');toast('Full screen is blocked here, so the stage was enlarged instead')}};
+document.addEventListener('fullscreenchange',()=>$('#stage').classList.toggle('full',!!document.fullscreenElement));
+
+/* ---------- script editor ---------- */
+const ta=$('#script');let reparseH;
+function reparse(){steps=parse(ta.value);$('#seek').max=Math.max(0,steps.length-1);if(idx>=steps.length)idx=0;show(idx)}
+ta.oninput=()=>{store.set('script',ta.value);clearTimeout(reparseH);reparseH=setTimeout(()=>{if(!playing)reparse()},400)};
+$('#fromCursor').onclick=()=>{stop();reparse();const ln=ta.value.slice(0,ta.selectionStart).split('\n').length;const i=steps.findIndex(s=>s.line>=ln);show(i<0?0:i);window.scrollTo({top:0,behavior:'smooth'});play()};
+$('#sample').onclick=async()=>{if(ta.value.trim()&&!confirmBox('Replace your script with the sample?'))return;ta.value=await (await fetch('story.txt')).text();store.set('script',ta.value);stop();idx=0;reparse();toast('Sample loaded')};
+$('#clear').onclick=()=>{if(!confirmBox('Clear the whole script?'))return;ta.value='';store.set('script','');stop();reparse()};
+$('#copy').onclick=()=>navigator.clipboard.writeText(ta.value).then(()=>toast('Script copied'),()=>toast('Copy blocked — select the text and copy it'));
+let pend=null;function confirmBox(msg){if(pend&&pend.msg===msg&&Date.now()-pend.t<4000){pend=null;return true}pend={msg,t:Date.now()};toast(msg+' Click again to confirm.');return false}
+$('#guess').onclick=()=>{
+  const names=[...chars.values()].map(c=>c.name);let last=[],changed=0;
+  const lines=ta.value.split('\n').map(raw=>{const l=raw.trim();
+    const dm=l.match(/^[—–-]\s*(.+)$/);
+    if(!dm){const first=names.find(n=>new RegExp('^'+n+'\\b','i').test(l)||new RegExp('\\b'+n+'\\b','i').test(l.slice(0,40)));
+      if(first&&!/^\w[^:]{0,24}:/.test(l)){last=[first].concat(last.filter(n=>n!==first)).slice(0,2);last._fromNarr=first}
+      else if(m2=l.match(/^([^:]{1,24}):/)){const n=m2[1].trim();last=[n].concat(last.filter(x=>x!==n)).slice(0,2)}
+      return raw}
+    let txt=dm[1];let who;const tag=txt.match(/\s[—–]\s*(\w+)\s+(said|shouted|whispered|asked|added|yelled)\.?$/i);
+    if(tag){who=tag[1];txt=txt.replace(tag[0],'')}
+    else if(last._fromNarr){who=last._fromNarr}
+    else who=last[1]||last[0]||'Someone';
+    last._fromNarr=null;last=[who].concat(last.filter(n=>n!==who)).slice(0,2);changed++;
+    return `${who}: ${txt}`});
+  var m2;ta.value=lines.join('\n');store.set('script',ta.value);reparse();toast(changed?`Guessed ${changed} speakers — please check them`:'No “—” dialogue lines found');
+};
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
+
+/* ---------- character & background panels ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function voiceOpts(sel){return voices.map(v=>`<option value="${esc(v.voiceURI)}"${v.voiceURI===sel?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
+function setEngine(e){engine=e;store.set('engine',e);aiFailed=false;$('#eAI').setAttribute('aria-pressed',e==='ai');$('#eDev').setAttribute('aria-pressed',e!=='ai');$('#aiNote').style.display=e==='ai'?'':'none';listVoices();renderChars()}
+$('#eAI').onclick=()=>setEngine('ai');$('#eDev').onclick=()=>setEngine('device');
+function renderChars(){
+  const list=[...chars.entries()].map(([k,c])=>({k,name:c.name,src:c.img.src})).concat([{k:'narrator',name:'Narrator'},{k:'everyone',name:'Everyone'},{k:'teacher',name:'Teacher'}]);
+  const ai=engine==='ai';
+  $('#chars').innerHTML=list.map(c=>{const v=vfor(c.k),A=aifor(c.k);return `<div class="card" data-k="${esc(c.k)}">
+   <div class="pic">${c.src?`<img src="${esc(c.src)}" alt="">`:`<span style="font-size:40px">${c.k==='narrator'?'📖':c.k==='everyone'?'👥':'🧑‍🏫'}</span>`}</div>
+   <b>${esc(c.name)}</b>
+   ${ai?`<label>AI voice<select data-a2="v">${KV.map(([id,n])=>`<option value="${id}"${id===A.v?' selected':''}>${n}</option>`).join('')}</select></label>
+   <label>Speed <input type="range" min="0.7" max="1.5" step="0.05" value="${A.speed}" data-a2="speed"></label>`:
+   `<label>Voice<select data-f="uri">${voiceOpts(v.uri)}</select></label>
+   <label>Pitch <input type="range" min="0.5" max="1.8" step="0.05" value="${v.pitch}" data-f="pitch"></label>
+   <label>Speed <input type="range" min="0.6" max="1.6" step="0.05" value="${v.rate}" data-f="rate"></label>`}
+   <div class="two"><button data-a="test">▶ Test</button>${c.src?'<button data-a="del">Remove</button>':''}</div></div>`}).join('')+
+   `<label class="add">＋ Add character images<br><span class="note">PNG, named like Milo.png</span><input type="file" accept="image/*" multiple id="charIn"></label>`;
+  $('#charIn').onchange=e=>addFiles(e.target.files,'char');
+}
+$('#chars').addEventListener('change',e=>{const card=e.target.closest('.card');const f=e.target.dataset.a2;if(!card||!f)return;const A=aifor(card.dataset.k);A[f]=f==='v'?e.target.value:+e.target.value;store.set('aivoices',aiset)});
+$('#chars').addEventListener('input',e=>{const card=e.target.closest('.card');const f=e.target.dataset.f;if(!card||!f)return;const v=vfor(card.dataset.k);v[f]=f==='uri'?e.target.value:+e.target.value;if(f==='uri')v.auto=false;store.set('voices',vset)});
+$('#chars').addEventListener('click',e=>{const a=e.target.dataset.a;const card=e.target.closest('.card');if(!a||!card)return;const k=card.dataset.k;
+  if(a==='test'){stop();try{speechSynthesis.cancel()}catch(x){}const line=k==='narrator'?'Milo stared at him.':`Hi, I'm ${card.querySelector('b').textContent}. Just date her, bro.`;
+    if(engine==='ai'&&!aiFailed){try{ac().resume()}catch(x){}loadAI().then(()=>{busy('Making voice…',.5);return stepAudio({text:line,who:k})}).then(au=>{busy(null);au&&playBuf(au)}).catch(err=>{busy(null);toast('AI voice failed: '+err.message)})}
+    else say(line,k)}
+  if(a==='del'){const c=chars.get(k);if(!confirmBox(`Remove ${c.name}?`))return;if(c.def){removed.add('c:'+k);store.set('removed',[...removed])}else idbDel(c.id);chars.delete(k);renderChars();reparse()}});
+function renderBgs(){
+  $('#bgs').innerHTML=[...bgs.entries()].map(([k,b])=>`<div class="card" data-k="${esc(k)}"><img class="bgpic" src="${esc(b.img.src)}" alt=""><b>${esc(b.name)}</b><code>[bg ${esc(b.name)}]</code><div class="two"><button data-a="del">Remove</button></div></div>`).join('')+
+   `<label class="add">＋ Add background images<br><span class="note">JPG or PNG, named like classroom.jpg</span><input type="file" accept="image/*" multiple id="bgIn"></label>`;
+  $('#bgIn').onchange=e=>addFiles(e.target.files,'bg');
+}
+$('#bgs').addEventListener('click',e=>{if(e.target.dataset.a!=='del')return;const k=e.target.closest('.card').dataset.k;const b=bgs.get(k);if(!confirmBox(`Remove ${b.name}?`))return;
+  if(b.def){removed.add('b:'+k);store.set('removed',[...removed])}else idbDel(b.id);bgs.delete(k);renderBgs()});
+async function addFiles(files,kind){
+  for(const f of files){const name=cleanName(f.name);const id=kind+':'+name.toLowerCase();const url=URL.createObjectURL(f);
+    if(kind==='char')await addChar(name,url,id,false);else await addBg(name,url,id,false);
+    removed.delete((kind==='char'?'c:':'b:')+name.toLowerCase());idbPut({id,kind,name,blob:f})}
+  store.set('removed',[...removed]);kind==='char'?renderChars():renderBgs();reparse();toast(`Added ${files.length} ${kind==='char'?'character':'background'}${files.length>1?'s':''}`);
+}
+$('#vidIn').onchange=e=>{const f=e.target.files[0];if(!f)return;vid.src=URL.createObjectURL(f);$('#vidName').textContent=f.name+' (only for this visit)';vid.currentTime=0;toast('Chat video set')};
+$('#vidName').textContent='Using the built-in gameplay clip';
+
+/* ---------- start ---------- */
+(async()=>{
+  setFormat(!!store.get('portrait',false));
+  drawEmpty();requestAnimationFrame(frame);
+  try{await document.fonts.load('800 40px Poppins');await document.fonts.load('500 40px Poppins');await document.fonts.load('700 40px Poppins')}catch(e){}
+  await idb();
+  await Promise.all(DEF_CHARS.filter(n=>!removed.has('c:'+n.toLowerCase())).map(n=>addChar(n,`chars/${n}.png`,'d:'+n,true)));
+  await Promise.all(DEF_BGS.filter(n=>!removed.has('b:'+n)).map(n=>addBg(n,`bg/${n}.jpg`,'d:'+n,true)));
+  for(const a of await idbAll()){const url=URL.createObjectURL(a.blob);if(a.kind==='char')await addChar(a.name,url,a.id,false);else await addBg(a.name,url,a.id,false)}
+  // keep default order first
+  listVoices();
+  if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{listVoices();renderChars()};
+  setEngine(engine);renderBgs();
+  let txt=store.get('script',null);
+  if(txt==null){try{txt=await (await fetch('story.txt')).text()}catch(e){txt=''}store.set('script',txt)}
+  ta.value=txt;reparse();
+  if(!('speechSynthesis' in window))toast('This browser has no text-to-speech voices');
+})();
+}
+</script>
+</body>
+</html>
